@@ -1,466 +1,362 @@
-import React, { useRef, useState } from 'react';
+import { router } from 'expo-router';
+import React from 'react';
 import {
-  Dimensions,
   FlatList,
+  ScrollView,
   StyleSheet,
   Text,
-  TextInput,
   TouchableOpacity,
-  View,
+  View
 } from 'react-native';
-import MapView, { Callout, Marker } from 'react-native-maps';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-interface Location {
+interface QuickAccessItem {
   id: number;
-  name: string;
+  title: string;
   description: string;
-  coordinate: {
-    latitude: number;
-    longitude: number;
-  };
+  icon: string;
+  route: string;
+  color: string;
 }
 
-const locations: Location[] = [
+const quickAccessItems: QuickAccessItem[] = [
   {
     id: 1,
-    name: 'La Trobe University Main Entrance',
-    description: 'Main entrance to La Trobe University',
-    coordinate: { latitude: -37.719161, longitude: 145.048103 },
+    title: 'Campus Map',
+    description: 'Explore La Trobe University campus with interactive map',
+    icon: '🗺️',
+    route: '/map',
+    color: '#4ECDC4',
   },
   {
     id: 2,
-    name: 'Agora',
-    description: 'Central hub with food and amenities',
-    coordinate: { latitude: -37.721837, longitude: 145.048825 },
+    title: 'QR Scavenger Hunt',
+    description: 'Collect QR codes around campus and earn badges',
+    icon: '🎯',
+    route: '/orientation',
+    color: '#FF6B6B',
   },
   {
     id: 3,
-    name: 'Library (Borchardt Library)',
-    description: 'Main Library Building',
-    coordinate: { latitude: -37.722434, longitude: 145.048223 },
+    title: 'Student Clubs',
+    description: 'Discover clubs and societies at La Trobe',
+    icon: '👥',
+    route: '/explore',
+    color: '#45B7D1',
   },
   {
     id: 4,
-    name: 'Sports Centre (Sports Park)',
-    description: 'Sports and recreation facilities',
-    coordinate: { latitude: -37.726112, longitude: 145.051724 },
+    title: 'Open Day Activities',
+    description: 'Browse and register for exciting activities',
+    icon: '🎪',
+    route: '/activities',
+    color: '#96CEB4',
+  },
+];
+
+interface CampusHighlight {
+  id: number;
+  title: string;
+  description: string;
+  image: string;
+  category: string;
+}
+
+const campusHighlights: CampusHighlight[] = [
+  {
+    id: 1,
+    title: 'Agora Central Hub',
+    description: 'The heart of student life with food, shops, and services',
+    image: '🏢',
+    category: 'Student Life',
   },
   {
-    id: 5,
-    name: 'Glenn College',
-    description: 'Student accommodation',
-    coordinate: { latitude: -37.723993, longitude: 145.043601 },
+    id: 2,
+    title: 'Borchardt Library',
+    description: 'State-of-the-art library with extensive study spaces',
+    image: '📚',
+    category: 'Academic',
   },
   {
-    id: 6,
-    name: 'Menzies College',
-    description: 'Student accommodation',
-    coordinate: { latitude: -37.724365, longitude: 145.045280 },
+    id: 3,
+    title: 'Wildlife Sanctuary',
+    description: 'Unique nature reserve with native Australian wildlife',
+    image: '🦘',
+    category: 'Nature',
   },
   {
-    id: 7,
-    name: 'Moat Theatre',
-    description: 'Theatre and performance venue',
-    coordinate: { latitude: -37.721548, longitude: 145.049951 },
-  },
-  {
-    id: 8,
-    name: 'Union Hall',
-    description: 'Event and Orientation Hall',
-    coordinate: { latitude: -37.721408, longitude: 145.050462 },
-  },
-  {
-    id: 9,
-    name: 'La Trobe Wildlife Sanctuary',
-    description: 'Wildlife sanctuary and nature reserve',
-    coordinate: { latitude: -37.724825, longitude: 145.056798 },
-  },
-  {
-    id: 10,
-    name: 'Kingsbury Drive Bus Interchange',
-    description: 'Main bus interchange',
-    coordinate: { latitude: -37.719991, longitude: 145.046688 },
+    id: 4,
+    title: 'Sports Centre',
+    description: 'Comprehensive sports and fitness facilities',
+    image: '🏃‍♂️',
+    category: 'Recreation',
   },
 ];
 
 export default function HomeScreen() {
-  const [searchQuery, setSearchQuery] = useState('');
-  const [searchResults, setSearchResults] = useState<Location[]>([]);
-  const [isSearching, setIsSearching] = useState(false);
-  const [selectedLocation, setSelectedLocation] = useState<Location | null>(null);
-  const [showMap, setShowMap] = useState(false);
-  const [showCallout, setShowCallout] = useState(false);
-  const mapRef = useRef<MapView>(null);
-
-  const handleSearch = (query: string) => {
-    setSearchQuery(query);
-
-    if (query.trim() === '') {
-      setSearchResults([]);
-      setIsSearching(false);
-      setSelectedLocation(null);
-      setShowCallout(false);
-      // Don't hide the map when clearing search
-      return;
-    }
-
-    setIsSearching(true);
-    const filtered = locations.filter(location =>
-      location.name.toLowerCase().includes(query.toLowerCase()) ||
-      location.description.toLowerCase().includes(query.toLowerCase())
-    );
-    setSearchResults(filtered);
-  };
-
-  const handleLocationSelect = (location: Location) => {
-    setSelectedLocation(location);
-    setSearchQuery(location.name);
-    setSearchResults([]);
-    setIsSearching(false);
-    setShowMap(true);
-    setShowCallout(true);
-
-    // Focus map on selected location
-    setTimeout(() => {
-      mapRef.current?.animateToRegion({
-        latitude: location.coordinate.latitude,
-        longitude: location.coordinate.longitude,
-        latitudeDelta: 0.005,
-        longitudeDelta: 0.005,
-      }, 1000);
-    }, 100);
-  };
-
-  const handleClearSearch = () => {
-    setSearchQuery('');
-    setSearchResults([]);
-    setIsSearching(false);
-    setSelectedLocation(null);
-    setShowCallout(false);
-    // Keep the map visible but reset to default view
-    if (showMap) {
-      mapRef.current?.animateToRegion({
-        latitude: -37.7210,
-        longitude: 145.0480,
-        latitudeDelta: 0.02,
-        longitudeDelta: 0.02,
-      }, 1000);
+  const handleQuickAccess = (route: string) => {
+    if (route === '/map') {
+      router.push('/(tabs)/map');
+    } else if (route === '/orientation') {
+      router.push('/(tabs)/orientation');
+    } else if (route === '/explore') {
+      router.push('/(tabs)/explore');
+    } else if (route === '/activities') {
+      router.push('/(tabs)/activities');
     }
   };
 
-  const renderLocationItem = ({ item }: { item: Location }) => (
+  const renderQuickAccessItem = ({ item }: { item: QuickAccessItem }) => (
     <TouchableOpacity
-      style={styles.locationItem}
-      onPress={() => handleLocationSelect(item)}
-      activeOpacity={0.7}
+      style={[styles.quickAccessCard, { borderLeftColor: item.color }]}
+      onPress={() => handleQuickAccess(item.route)}
     >
-      <View style={styles.locationIcon}>
-        <Text style={styles.locationIconText}>📍</Text>
-      </View>
-      <View style={styles.locationInfo}>
-        <Text style={styles.locationName}>{item.name}</Text>
-        <Text style={styles.locationDescription}>{item.description}</Text>
+      <Text style={styles.quickAccessIcon}>{item.icon}</Text>
+      <View style={styles.quickAccessContent}>
+        <Text style={styles.quickAccessTitle}>{item.title}</Text>
+        <Text style={styles.quickAccessDescription}>{item.description}</Text>
       </View>
     </TouchableOpacity>
   );
 
-  // Determine what to render
-  const renderContent = () => {
-    // If searching and we have results, show search results
-    if (isSearching && searchResults.length > 0) {
-      return (
-        <FlatList
-          data={searchResults}
-          renderItem={renderLocationItem}
-          keyExtractor={(item) => item.id.toString()}
-          style={styles.resultsList}
-          showsVerticalScrollIndicator={false}
-          contentContainerStyle={styles.resultsContainer}
-        />
-      );
-    }
-
-    // If searching but no results, show no results message
-    if (isSearching && searchResults.length === 0) {
-      return (
-        <View style={styles.noResults}>
-          <Text style={styles.noResultsIcon}></Text>
-          <Text style={styles.noResultsText}>No locations found</Text>
-          <Text style={styles.noResultsSubtext}>
-            Try searching for "Library", "Agora", "Sports", or "College"
-          </Text>
-        </View>
-      );
-    }
-
-    // If map should be shown, show map
-    if (showMap) {
-      return (
-        <View style={styles.mapContainer}>
-          {selectedLocation && (
-            <View style={styles.selectedLocationInfo}>
-              <View style={styles.selectedLocationHeader}>
-                <View style={styles.locationIcon}>
-                  <Text style={styles.locationIconText}>📍</Text>
-                </View>
-                <View style={styles.locationInfo}>
-                  <Text style={styles.locationName}>{selectedLocation.name}</Text>
-                  <Text style={styles.locationDescription}>{selectedLocation.description}</Text>
-                </View>
-              </View>
-            </View>
-          )}
-
-          <MapView
-            ref={mapRef}
-            style={styles.map}
-            initialRegion={{
-              latitude: -37.7210,
-              longitude: 145.0480,
-              latitudeDelta: 0.02,
-              longitudeDelta: 0.02,
-            }}
-          >
-            {/* All Markers */}
-            {locations.map((location) => (
-              <Marker
-                key={location.id}
-                coordinate={location.coordinate}
-                title={location.name}
-                description={location.description}
-                pinColor={selectedLocation && location.id === selectedLocation.id ? '#4CAF50' : '#FF9800'}
-              >
-                <Callout
-                  tooltip={false}
-                  onPress={() => {
-                    // Handle callout press if needed
-                  }}
-                >
-                  <View style={styles.calloutContainer}>
-                    <Text style={styles.calloutTitle}>{location.name}</Text>
-                    <Text style={styles.calloutDescription}>{location.description}</Text>
-                  </View>
-                </Callout>
-              </Marker>
-            ))}
-          </MapView>
-        </View>
-      );
-    }
-
-    // Default: show initial state
-    return (
-      <View style={styles.initialState}>
-        <Text style={styles.searchIconLarge}></Text>
-        <Text style={styles.searchMessage}>Search for locations</Text>
-        <Text style={styles.searchSubmessage}>
-          Find La Trobe University locations like Library, Agora, Sports Centre, and more
-        </Text>
+  const renderCampusHighlight = ({ item }: { item: CampusHighlight }) => (
+    <View style={styles.highlightCard}>
+      <Text style={styles.highlightIcon}>{item.image}</Text>
+      <View style={styles.highlightContent}>
+        <Text style={styles.highlightTitle}>{item.title}</Text>
+        <Text style={styles.highlightDescription}>{item.description}</Text>
+        <Text style={styles.highlightCategory}>{item.category}</Text>
       </View>
-    );
-  };
+    </View>
+  );
 
   return (
     <SafeAreaView style={styles.container}>
-      {/* Search Bar */}
-      <View style={styles.searchContainer}>
-        <View style={styles.searchBar}>
-          <Text style={styles.searchIcon}></Text>
-          <TextInput
-            style={styles.searchInput}
-            placeholder="Search locations..."
-            placeholderTextColor="#999"
-            value={searchQuery}
-            onChangeText={handleSearch}
-            autoCapitalize="none"
-            autoCorrect={false}
-          />
-          {searchQuery.length > 0 && (
-            <TouchableOpacity
-              style={styles.clearButton}
-              onPress={handleClearSearch}
-            >
-              <Text style={styles.clearButtonText}>✕</Text>
-            </TouchableOpacity>
-          )}
+      <ScrollView style={styles.scrollView}>
+        {/* Header */}
+        <View style={styles.header}>
+          <Text style={styles.welcomeTitle}>Welcome to La Trobe University</Text>
+          <Text style={styles.welcomeSubtitle}>Open Day 2024</Text>
+          <Text style={styles.welcomeDescription}>
+            Discover everything La Trobe has to offer! Explore our campus, meet current students, 
+            and experience university life firsthand.
+          </Text>
         </View>
-      </View>
 
-      {/* Main Content */}
-      <View style={styles.content}>
-        {renderContent()}
-      </View>
+        {/* Quick Access */}
+        <View style={styles.section}>
+          <Text style={styles.sectionTitle}>🚀 Quick Access</Text>
+          <FlatList
+            data={quickAccessItems}
+            renderItem={renderQuickAccessItem}
+            keyExtractor={(item) => item.id.toString()}
+            scrollEnabled={false}
+          />
+        </View>
+
+        {/* Campus Highlights */}
+        <View style={styles.section}>
+          <Text style={styles.sectionTitle}>⭐ Campus Highlights</Text>
+          <FlatList
+            data={campusHighlights}
+            renderItem={renderCampusHighlight}
+            keyExtractor={(item) => item.id.toString()}
+            scrollEnabled={false}
+          />
+        </View>
+
+        {/* Open Day Schedule */}
+        <View style={styles.scheduleSection}>
+          <Text style={styles.sectionTitle}>📅 Today's Schedule</Text>
+          <View style={styles.scheduleCard}>
+            <View style={styles.scheduleItem}>
+              <Text style={styles.scheduleTime}>9:00 AM</Text>
+              <Text style={styles.scheduleEvent}>Welcome Ceremony - Union Hall</Text>
+            </View>
+            <View style={styles.scheduleItem}>
+              <Text style={styles.scheduleTime}>10:00 AM</Text>
+              <Text style={styles.scheduleEvent}>Campus Tours Begin</Text>
+            </View>
+            <View style={styles.scheduleItem}>
+              <Text style={styles.scheduleTime}>11:00 AM</Text>
+              <Text style={styles.scheduleEvent}>CSIT Lab Demonstrations</Text>
+            </View>
+            <View style={styles.scheduleItem}>
+              <Text style={styles.scheduleTime}>2:00 PM</Text>
+              <Text style={styles.scheduleEvent}>Student Life Panel</Text>
+            </View>
+            <View style={styles.scheduleItem}>
+              <Text style={styles.scheduleTime}>3:00 PM</Text>
+              <Text style={styles.scheduleEvent}>Arts Performance Showcase</Text>
+            </View>
+          </View>
+        </View>
+
+        {/* Tips */}
+        <View style={styles.tipsSection}>
+          <Text style={styles.sectionTitle}>💡 Pro Tips</Text>
+          <View style={styles.tipsCard}>
+            <Text style={styles.tipText}>• Download the app to navigate campus easily</Text>
+            <Text style={styles.tipText}>• Join the QR scavenger hunt for prizes</Text>
+            <Text style={styles.tipText}>• Register for activities early to secure spots</Text>
+            <Text style={styles.tipText}>• Visit the information desk for help</Text>
+            <Text style={styles.tipText}>• Don't forget to explore student clubs</Text>
+          </View>
+        </View>
+      </ScrollView>
     </SafeAreaView>
   );
 }
-
-const { width, height } = Dimensions.get('window');
 
 const styles = StyleSheet.create({
   container: {
     flex: 1,
     backgroundColor: '#f5f5f5',
   },
-  searchContainer: {
-    backgroundColor: '#fff',
-    paddingHorizontal: 16,
-    paddingVertical: 12,
-    borderBottomWidth: 1,
-    borderBottomColor: '#e0e0e0',
-  },
-  searchBar: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: '#f8f8f8',
-    borderRadius: 12,
-    paddingHorizontal: 12,
-    paddingVertical: 8,
-  },
-  searchIcon: {
-    fontSize: 18,
-    marginRight: 8,
-    color: '#666',
-  },
-  searchInput: {
+  scrollView: {
     flex: 1,
-    fontSize: 16,
-    color: '#333',
-    paddingVertical: 4,
   },
-  clearButton: {
-    padding: 4,
+  header: {
+    padding: 20,
+    backgroundColor: '#4ECDC4',
+    alignItems: 'center',
   },
-  clearButtonText: {
-    fontSize: 16,
-    color: '#999',
+  welcomeTitle: {
+    fontSize: 28,
     fontWeight: 'bold',
-  },
-  content: {
-    flex: 1,
-  },
-  initialState: {
-    flex: 1,
-    justifyContent: 'center',
-    alignItems: 'center',
-    paddingHorizontal: 20,
-  },
-  searchIconLarge: {
-    fontSize: 64,
-    marginBottom: 16,
-  },
-  searchMessage: {
-    fontSize: 24,
-    fontWeight: 'bold',
-    color: '#333',
-    marginBottom: 8,
+    color: 'white',
     textAlign: 'center',
+    marginBottom: 5,
   },
-  searchSubmessage: {
+  welcomeSubtitle: {
+    fontSize: 20,
+    color: 'white',
+    marginBottom: 15,
+  },
+  welcomeDescription: {
     fontSize: 16,
-    color: '#666',
+    color: 'white',
     textAlign: 'center',
-    lineHeight: 22,
+    lineHeight: 24,
   },
-  noResults: {
-    flex: 1,
-    justifyContent: 'center',
-    alignItems: 'center',
-    paddingHorizontal: 20,
+  section: {
+    padding: 15,
   },
-  noResultsIcon: {
-    fontSize: 48,
-    marginBottom: 16,
-  },
-  noResultsText: {
+  sectionTitle: {
     fontSize: 20,
     fontWeight: 'bold',
-    color: '#333',
-    marginBottom: 8,
+    marginBottom: 15,
   },
-  noResultsSubtext: {
+  quickAccessCard: {
+    flexDirection: 'row',
+    backgroundColor: 'white',
+    padding: 15,
+    marginBottom: 10,
+    borderRadius: 10,
+    borderLeftWidth: 4,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.1,
+    shadowRadius: 3.84,
+    elevation: 5,
+  },
+  quickAccessIcon: {
+    fontSize: 32,
+    marginRight: 15,
+  },
+  quickAccessContent: {
+    flex: 1,
+  },
+  quickAccessTitle: {
+    fontSize: 18,
+    fontWeight: 'bold',
+    marginBottom: 5,
+  },
+  quickAccessDescription: {
     fontSize: 14,
     color: '#666',
-    textAlign: 'center',
     lineHeight: 20,
   },
-  resultsList: {
-    flex: 1,
-  },
-  resultsContainer: {
-    padding: 16,
-  },
-  locationItem: {
+  highlightCard: {
     flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: '#fff',
-    padding: 16,
-    marginBottom: 8,
-    borderRadius: 12,
+    backgroundColor: 'white',
+    padding: 15,
+    marginBottom: 10,
+    borderRadius: 10,
     shadowColor: '#000',
-    shadowOffset: {
-      width: 0,
-      height: 2,
-    },
+    shadowOffset: { width: 0, height: 2 },
     shadowOpacity: 0.1,
-    shadowRadius: 4,
-    elevation: 3,
+    shadowRadius: 3.84,
+    elevation: 5,
   },
-  locationIcon: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
-    backgroundColor: '#4CAF50',
-    justifyContent: 'center',
-    alignItems: 'center',
-    marginRight: 12,
+  highlightIcon: {
+    fontSize: 32,
+    marginRight: 15,
   },
-  locationIconText: {
-    fontSize: 18,
-  },
-  locationInfo: {
+  highlightContent: {
     flex: 1,
   },
-  locationName: {
+  highlightTitle: {
     fontSize: 16,
-    fontWeight: '600',
-    color: '#333',
-    marginBottom: 4,
+    fontWeight: 'bold',
+    marginBottom: 5,
   },
-  locationDescription: {
+  highlightDescription: {
     fontSize: 14,
     color: '#666',
-    lineHeight: 18,
+    marginBottom: 5,
+    lineHeight: 20,
   },
-  mapContainer: {
-    flex: 1,
+  highlightCategory: {
+    fontSize: 12,
+    color: '#4ECDC4',
+    fontWeight: 'bold',
   },
-  selectedLocationInfo: {
-    backgroundColor: '#fff',
-    padding: 16,
-    borderBottomWidth: 1,
-    borderBottomColor: '#e0e0e0',
+  scheduleSection: {
+    padding: 15,
   },
-  selectedLocationHeader: {
+  scheduleCard: {
+    backgroundColor: 'white',
+    padding: 15,
+    borderRadius: 10,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.1,
+    shadowRadius: 3.84,
+    elevation: 5,
+  },
+  scheduleItem: {
     flexDirection: 'row',
-    alignItems: 'center',
+    marginBottom: 10,
   },
-  map: {
-    flex: 1,
-  },
-  calloutContainer: {
-    width: 200,
-    padding: 8,
-  },
-  calloutTitle: {
+  scheduleTime: {
     fontSize: 14,
     fontWeight: 'bold',
-    color: '#333',
-    marginBottom: 4,
+    color: '#4ECDC4',
+    width: 80,
   },
-  calloutDescription: {
-    fontSize: 12,
+  scheduleEvent: {
+    fontSize: 14,
     color: '#666',
-    lineHeight: 16,
+    flex: 1,
+  },
+  tipsSection: {
+    padding: 15,
+  },
+  tipsCard: {
+    backgroundColor: 'white',
+    padding: 15,
+    borderRadius: 10,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.1,
+    shadowRadius: 3.84,
+    elevation: 5,
+  },
+  tipText: {
+    fontSize: 14,
+    color: '#666',
+    marginBottom: 8,
+    lineHeight: 20,
   },
 });
